@@ -1,6 +1,6 @@
 # Copy to terraform.tfvars. Do not commit terraform.tfvars.
 
-aws_region  = "eu-east-1"
+aws_region  = "us-east-1"
 environment = "dev"
 application = "cdec-alpha-pb37389"
 
