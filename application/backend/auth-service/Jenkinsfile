@@ -1,8 +1,6 @@
 
 pipeline {
-    agent {
-        label 'ecs2'
-    }
+    agent none
 
     environment {
         EKS_CLUSTER = 'cdec-eks-dev'
@@ -12,24 +10,20 @@ pipeline {
     }
 
     stages {
-        stage('Checkout') {
+        stage('Build and Push to ECR') {
+            agent {
+                label 'master'
+            }
+
             steps {
                 checkout scm
-            }
-        }
 
-        stage('Build Docker Image') {
-            steps {
                 dir('application/backend/auth-service') {
                     sh '''
                         docker build -t ${IMAGE_NAME} .
                     '''
                 }
-            }
-        }
 
-        stage('Push to ECR') {
-            steps {
                 withCredentials([[
                     $class: 'AmazonWebServicesCredentialsBinding',
                     credentialsId: 'aws-frontend-terraform',
@@ -39,7 +33,7 @@ pipeline {
                     sh '''
                         export AWS_DEFAULT_REGION=${EKS_REGION}
 
-                        aws ecr get-login-password --region ${EKS_REGION} | \
+                        aws ecr get-login-password --region ${EKS_REGION} |
                         docker login --username AWS --password-stdin ${ECR_REGISTRY}
 
                         docker push ${IMAGE_NAME}
@@ -49,29 +43,33 @@ pipeline {
         }
 
         stage('Deploy to EKS') {
+            agent {
+                label 'ecs2'
+            }
+
             steps {
+                checkout scm
+
                 withCredentials([[
                     $class: 'AmazonWebServicesCredentialsBinding',
                     credentialsId: 'aws-frontend-terraform',
                     accessKeyVariable: 'AWS_ACCESS_KEY_ID',
                     secretKeyVariable: 'AWS_SECRET_ACCESS_KEY'
                 ]]) {
-                    dir('application/backend/auth-service') {
-                        sh '''
-                            export AWS_DEFAULT_REGION=${EKS_REGION}
+                    sh '''
+                        export AWS_DEFAULT_REGION=${EKS_REGION}
 
-                            aws eks update-kubeconfig \
-                                --region ${EKS_REGION} \
-                                --name ${EKS_CLUSTER}
+                        aws eks update-kubeconfig \
+                            --region ${EKS_REGION} \
+                            --name ${EKS_CLUSTER}
 
-                            kubectl apply -f k8s/deployment.yml -n default
+                        kubectl apply -f application/backend/auth-service/k8s/deployment.yml -n default
 
-                            kubectl rollout restart deployment/auth-service -n default
+                        kubectl rollout restart deployment/auth-service -n default
 
-                            kubectl rollout status deployment/auth-service \
-                                -n default --timeout=300s
-                        '''
-                    }
+                        kubectl rollout status deployment/auth-service \
+                            -n default --timeout=300s
+                    '''
                 }
             }
         }
@@ -81,6 +79,7 @@ pipeline {
         success {
             echo 'Auth service deployed successfully!'
         }
+
         failure {
             echo 'Auth service deployment failed. Check Console Output.'
         }
