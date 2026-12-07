@@ -1,48 +1,35 @@
-// Auth service deploy pipeline — build Docker image, push to ECR, roll out to EKS
-//
-// Jenkins agent needs: Docker, AWS CLI, kubectl
-// AWS credential in Jenkins (e.g. aws-frontend-terraform):
-//   ecr:GetAuthorizationToken, ecr:BatchCheckLayerAvailability, ecr:PutImage, ecr:InitiateLayerUpload, ecr:UploadLayerPart, ecr:CompleteLayerUpload
-//   eks:DescribeCluster (for update-kubeconfig)
-// EKS access: IAM principal must be in infrastructure/backend terraform.tfvars
-//   cluster_admin_principal_arns (see backend README — kubectl access)
 
 pipeline {
     agent {
         label 'ecs2'
     }
-    
+
     environment {
         EKS_CLUSTER = 'cdec-eks-dev'
-        EKS_REGION = 'eu-west-1'
+        EKS_REGION = 'us-east-1'
+        ECR_REGISTRY = '397916376129.dkr.ecr.us-east-1.amazonaws.com'
+        IMAGE_NAME = '397916376129.dkr.ecr.us-east-1.amazonaws.com/alpha/auth:latest'
     }
 
     stages {
 
         stage('Checkout') {
             steps {
-                git url: 'https://github.com/AnupDudhe/cdec-alpha-app.git', branch: 'main'
+                checkout scm
             }
         }
 
-        stage('Build Docker image') {
-            agent {
-                label 'master'
-            }
+        stage('Build Docker Image') {
             steps {
                 dir('application/backend/auth-service') {
                     sh '''
-                        docker build -t 365642143872.dkr.ecr.eu-west-1.amazonaws.com/backend/auth-service:latest .
-                                
+                        docker build -t ${IMAGE_NAME} .
                     '''
                 }
             }
         }
 
         stage('Push to ECR') {
-            agent {
-                label 'master'
-            }
             steps {
                 withCredentials([[
                     $class: 'AmazonWebServicesCredentialsBinding',
@@ -51,10 +38,12 @@ pipeline {
                     secretKeyVariable: 'AWS_SECRET_ACCESS_KEY'
                 ]]) {
                     sh '''
-                        export AWS_DEFAULT_REGION=eu-west-1
-                        aws ecr get-login-password --region eu-west-1 | \
-                            docker login --username AWS --password-stdin 365642143872.dkr.ecr.eu-west-1.amazonaws.com
-                        docker push 365642143872.dkr.ecr.eu-west-1.amazonaws.com/backend/auth-service:latest
+                        export AWS_DEFAULT_REGION=${EKS_REGION}
+
+                        aws ecr get-login-password --region ${EKS_REGION} | \
+                        docker login --username AWS --password-stdin ${ECR_REGISTRY}
+
+                        docker push ${IMAGE_NAME}
                     '''
                 }
             }
@@ -71,11 +60,17 @@ pipeline {
                     dir('application/backend/auth-service') {
                         sh '''
                             export AWS_DEFAULT_REGION=${EKS_REGION}
-                            aws eks update-kubeconfig --region ${EKS_REGION} --name ${EKS_CLUSTER}
+
+                            aws eks update-kubeconfig \
+                                --region ${EKS_REGION} \
+                                --name ${EKS_CLUSTER}
 
                             kubectl apply -f k8s/deployment.yml -n default
+
                             kubectl rollout restart deployment/auth-service -n default
-                            kubectl rollout status deployment/auth-service -n default --timeout=300s
+
+                            kubectl rollout status deployment/auth-service \
+                                -n default --timeout=300s
                         '''
                     }
                 }
@@ -85,10 +80,11 @@ pipeline {
 
     post {
         success {
-            echo 'auth-service deployed successfully!'
+            echo 'Auth service deployed successfully!'
         }
         failure {
-            echo 'auth-service deployment failed. Check the stage logs above.'
+            echo 'Auth service deployment failed. Check Console Output.'
         }
     }
 }
+
