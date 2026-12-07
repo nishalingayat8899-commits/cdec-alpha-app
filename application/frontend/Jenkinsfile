@@ -8,7 +8,7 @@
 
 pipeline {
     agent {
-        label 'ecs'
+        label 'ecs2'
     }
 
     parameters {
@@ -19,36 +19,36 @@ pipeline {
         )
         string(
             name: 'CLOUDFRONT_DISTRIBUTION_ID',
-            defaultValue: 'E3QOZ8B1IDKTCV',
+            defaultValue: 'E2HFL8XEU86Y36',
             description: 'CloudFront distribution ID (e.g. E1234567890ABC)'
         )
         string(
             name: 'VITE_AUTH_API',
-            defaultValue: 'https://api.infra-software-architect.online/api/auth',
+            defaultValue: 'https://devopsproject.shop/api/auth',
             description: 'Auth API URL baked into the build'
         )
         string(
             name: 'VITE_COURSE_API',
-            defaultValue: 'https://api.infra-software-architect.online/api/courses',
+            defaultValue: 'https://devopsproject.shop/api/courses',
             description: 'Course API URL baked into the build'
         )
         string(
             name: 'VITE_ENROLL_API',
-            defaultValue: 'https://api.infra-software-architect.online/api/enroll',
+            defaultValue: 'https:/devopsproject.shop//api/enroll',
             description: 'Enrollment API URL baked into the build'
         )
     }
 
     environment {
         APP_DIR = 'application/frontend'
-        AWS_DEFAULT_REGION = 'eu-west-1'
+        AWS_DEFAULT_REGION = 'us-east-1'
     }
 
     stages {
 
         stage('Checkout') {
             steps {
-                git url: '', branch: 'main'
+                git url: 'https://github.com/nishalingayat8899-commits/cdec-alpha-app.git', branch: 'main'
             }
         }
 
