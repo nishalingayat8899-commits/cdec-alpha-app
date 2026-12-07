@@ -1,3 +1,4 @@
+
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -28,6 +29,11 @@ spec:
           env:
             - name: DD_LOGS_INJECTION
               value: "true"
+            - name: MONGO_URI
+              valueFrom:
+                secretKeyRef:
+                  name: auth-mongo
+                  key: MONGO_URI
           ports:
             - containerPort: 8081
           resources:
