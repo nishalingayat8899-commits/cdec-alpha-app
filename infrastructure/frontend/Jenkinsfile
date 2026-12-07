@@ -33,6 +33,47 @@ pipeline {
             }
         }
 
+        stage('Terraform Import') {
+            steps {
+                withCredentials([[
+                    $class: 'AmazonWebServicesCredentialsBinding',
+                    credentialsId: 'aws-frontend-terraform',
+                    accessKeyVariable: 'AWS_ACCESS_KEY_ID',
+                    secretKeyVariable: 'AWS_SECRET_ACCESS_KEY'
+                ]]) {
+                    dir(env.TF_DIR) {
+                        sh '''
+                            set -e
+
+                            BUCKET_ADDRESS="module.cloudfront.aws_s3_bucket.this"
+                            OAC_ADDRESS="module.cloudfront.aws_cloudfront_origin_access_control.this"
+
+                            if ! terraform state list | grep -Fxq "$BUCKET_ADDRESS"; then
+                                terraform import -input=false \
+                                  -var-file=terraform.tfvars \
+                                  "$BUCKET_ADDRESS" \
+                                  "cdec-alpha-pb37389-dev-frontend"
+                            else
+                                echo "S3 bucket already imported."
+                            fi
+
+                            if ! terraform state list | grep -Fxq "$OAC_ADDRESS"; then
+                                terraform import -input=false \
+                                  -var-file=terraform.tfvars \
+                                  "$OAC_ADDRESS" \
+                                  "E1RZ28CV8FDJOQ"
+                            else
+                                echo "CloudFront OAC already imported."
+                            fi
+
+                            echo "========== UPDATED TERRAFORM STATE =========="
+                            terraform state list
+                        '''
+                    }
+                }
+            }
+        }
+
         stage('Terraform Diagnostics') {
             steps {
                 withCredentials([[
@@ -54,12 +95,12 @@ pipeline {
 
                             echo "========== S3 BUCKET CHECK =========="
                             aws s3api head-bucket \
-                            --bucket cdec-alpha-pb37389-dev-frontend
+                              --bucket cdec-alpha-pb37389-dev-frontend
 
                             echo "========== CLOUDFRONT OAC CHECK =========="
                             aws cloudfront list-origin-access-controls \
-                            --query "OriginAccessControlList.Items[?Name=='cdec-alpha-pb37389-dev-oac'].[Id,Name]" \
-                            --output table
+                              --query "OriginAccessControlList.Items[?Name=='cdec-alpha-pb37389-dev-oac'].[Id,Name]" \
+                              --output table
                         '''
                     }
                 }
@@ -85,12 +126,45 @@ pipeline {
                     dir(env.TF_DIR) {
                         sh '''
                             terraform plan \
-                            -input=false \
-                            -var-file=terraform.tfvars
+                              -input=false \
+                              -var-file=terraform.tfvars \
+                              -out=tfplan
                         '''
                     }
                 }
             }
+        }
+
+        stage('Terraform Apply') {
+            steps {
+                input message: 'Review the Terraform plan. Approve to apply these AWS changes?',
+                      ok: 'Approve Terraform Apply'
+
+                withCredentials([[
+                    $class: 'AmazonWebServicesCredentialsBinding',
+                    credentialsId: 'aws-frontend-terraform',
+                    accessKeyVariable: 'AWS_ACCESS_KEY_ID',
+                    secretKeyVariable: 'AWS_SECRET_ACCESS_KEY'
+                ]]) {
+                    dir(env.TF_DIR) {
+                        sh '''
+                            terraform apply -input=false tfplan
+
+                            echo "========== CLOUDFRONT DISTRIBUTION ID =========="
+                            terraform output cloudfront_distribution_id
+                        '''
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Frontend infrastructure pipeline completed successfully!'
+        }
+        failure {
+            echo 'Terraform pipeline failed. Check Console Output.'
         }
     }
 }
