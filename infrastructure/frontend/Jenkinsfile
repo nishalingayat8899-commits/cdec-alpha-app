@@ -1,5 +1,3 @@
-// Frontend Terraform pipeline
-// Requires: terraform, aws-frontend-terraform credentials, terraform.tfvars and backend.hcl in TF_DIR
 
 pipeline {
     agent {
@@ -15,7 +13,8 @@ pipeline {
 
         stage('Checkout') {
             steps {
-                git url: 'https://github.com/nishalingayat8899-commits/cdec-alpha-app.git', branch: 'main'
+                git url: 'https://github.com/nishalingayat8899-commits/cdec-alpha-app.git',
+                    branch: 'main'
             }
         }
 
@@ -29,6 +28,39 @@ pipeline {
                 ]]) {
                     dir(env.TF_DIR) {
                         sh 'terraform init -input=false'
+                    }
+                }
+            }
+        }
+
+        stage('Terraform Diagnostics') {
+            steps {
+                withCredentials([[
+                    $class: 'AmazonWebServicesCredentialsBinding',
+                    credentialsId: 'aws-frontend-terraform',
+                    accessKeyVariable: 'AWS_ACCESS_KEY_ID',
+                    secretKeyVariable: 'AWS_SECRET_ACCESS_KEY'
+                ]]) {
+                    dir(env.TF_DIR) {
+                        sh '''
+                            echo "========== AWS IDENTITY =========="
+                            aws sts get-caller-identity
+
+                            echo "========== TERRAFORM VERSION =========="
+                            terraform --version
+
+                            echo "========== TERRAFORM STATE =========="
+                            terraform state list
+
+                            echo "========== S3 BUCKET CHECK =========="
+                            aws s3api head-bucket \
+                            --bucket cdec-alpha-pb37389-dev-frontend
+
+                            echo "========== CLOUDFRONT OAC CHECK =========="
+                            aws cloudfront list-origin-access-controls \
+                            --query "OriginAccessControlList.Items[?Name=='cdec-alpha-pb37389-dev-oac'].[Id,Name]" \
+                            --output table
+                        '''
                     }
                 }
             }
@@ -51,22 +83,11 @@ pipeline {
                     secretKeyVariable: 'AWS_SECRET_ACCESS_KEY'
                 ]]) {
                     dir(env.TF_DIR) {
-                        sh 'terraform plan -input=false -var-file=terraform.tfvars'
-                    }
-                }
-            }
-        }
-
-        stage('Terraform Apply') {
-            steps {
-                withCredentials([[
-                    $class: 'AmazonWebServicesCredentialsBinding',
-                    credentialsId: 'aws-frontend-terraform',
-                    accessKeyVariable: 'AWS_ACCESS_KEY_ID',
-                    secretKeyVariable: 'AWS_SECRET_ACCESS_KEY'
-                ]]) {
-                    dir(env.TF_DIR) {
-                        sh 'terraform apply -input=false -auto-approve -var-file=terraform.tfvars'
+                        sh '''
+                            terraform plan \
+                            -input=false \
+                            -var-file=terraform.tfvars
+                        '''
                     }
                 }
             }
