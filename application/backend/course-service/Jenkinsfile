@@ -32,7 +32,7 @@ pipeline {
             steps {
                 dir('application/backend/course-service') {
                     sh '''
-                        docker build -t 397916376129.dkr.ecr.us-east-1.amazonaws.com/alpha/course:latest
+                        docker build -t 397916376129.dkr.ecr.us-east-1.amazonaws.com/alpha/course:latest .
                     '''
                 }
             }
