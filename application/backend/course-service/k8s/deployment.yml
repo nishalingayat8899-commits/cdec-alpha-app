@@ -1,3 +1,4 @@
+
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -18,9 +19,9 @@ spec:
         - name: course-service
           image: 397916376129.dkr.ecr.us-east-1.amazonaws.com/alpha/course:latest
           imagePullPolicy: Always
-                    env:
-             - name: MONGO_URI
-               valueFrom:
+          env:
+            - name: MONGO_URI
+              valueFrom:
                 secretKeyRef:
                   name: course-mongo
                   key: MONGO_URI
@@ -48,3 +49,4 @@ spec:
     - port: 8082
       targetPort: 8082
       protocol: TCP
+
