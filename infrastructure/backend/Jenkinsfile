@@ -1,4 +1,4 @@
-```groovy
+
 // Backend Terraform Pipeline (VPC + EKS)
 
 pipeline {
@@ -214,4 +214,4 @@ pipeline {
         }
     }
 }
-```
+
