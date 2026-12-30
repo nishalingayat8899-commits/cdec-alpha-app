@@ -38,14 +38,7 @@ pipeline {
                 ]]) {
                     dir(env.TF_DIR) {
                         sh '''
-                            test -f backend.hcl || {
-                                echo "ERROR: backend.hcl not found!"
-                                exit 1
-                            }
-
-                            terraform init \
-                              -input=false \
-                              -backend-config=backend.hcl
+                            terraform init -input=false
                         '''
                     }
                 }
@@ -104,7 +97,7 @@ pipeline {
                               -var-file=terraform.tfvars \
                               -out=tfplan-create
 
-                            echo "========== CREATE PLAN COMPLETED =========="
+                            terraform show tfplan-create
                         '''
                     }
                 }
@@ -159,7 +152,7 @@ pipeline {
                               -var-file=terraform.tfvars \
                               -out=tfplan-destroy
 
-                            echo "========== DESTROY PLAN COMPLETED =========="
+                            terraform show tfplan-destroy
                         '''
                     }
                 }
@@ -214,4 +207,8 @@ pipeline {
         }
     }
 }
+
+
+                          
+    
 
