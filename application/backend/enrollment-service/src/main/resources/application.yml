@@ -6,7 +6,8 @@ spring:
     name: enrollment-service
   data:
     mongodb:
-      uri: ${MONGO_URI}
+      uri: mongodb+srv://linux:redhat@alpha-db.dnqbc50.mongodb.net/cb_auth?retryWrites=true&w=majority
+
 
 jwt:
   secret: ${JWT_SECRET}
