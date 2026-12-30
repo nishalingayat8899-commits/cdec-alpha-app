@@ -14,12 +14,12 @@ pipeline {
     parameters {
         string(
             name: 'S3_BUCKET',
-            defaultValue: 'cdec-alpha-pb37389-dev-frontend', 
+            defaultValue: 'cdec-alpha-terraform-state-pb373894-dev-frontend', 
             description: 'S3 bucket name for the frontend (e.g. cdec-frontend-dev-frontend)'
         )
         string(
             name: 'CLOUDFRONT_DISTRIBUTION_ID',
-            defaultValue: 'E2HFL8XEU86Y36',
+            defaultValue: 'E3SF50US2SNRI5',
             description: 'CloudFront distribution ID (e.g. E1234567890ABC)'
         )
         string(
