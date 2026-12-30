@@ -1,28 +1,25 @@
-
+```groovy
 pipeline {
     agent none
 
     environment {
         EKS_CLUSTER = 'cdec-eks-dev'
         EKS_REGION = 'us-east-1'
-        ECR_REGISTRY = '397916376129.dkr.ecr.us-east-1.amazonaws.com'
-        IMAGE_NAME = '397916376129.dkr.ecr.us-east-1.amazonaws.com/alpha/auth:latest'
+
+        ECR_REGISTRY = '140096346406.dkr.ecr.us-east-1.amazonaws.com'
+        ECR_REPOSITORY = 'alpha/auth-service'
+        IMAGE_NAME = '140096346406.dkr.ecr.us-east-1.amazonaws.com/alpha/auth-service:v1'
     }
 
     stages {
+
         stage('Build and Push to ECR') {
             agent {
-                label 'master'
+                label 'ecs2'
             }
 
             steps {
                 checkout scm
-
-                dir('application/backend/auth-service') {
-                    sh '''
-                        docker build -t ${IMAGE_NAME} .
-                    '''
-                }
 
                 withCredentials([[
                     $class: 'AmazonWebServicesCredentialsBinding',
@@ -30,14 +27,37 @@ pipeline {
                     accessKeyVariable: 'AWS_ACCESS_KEY_ID',
                     secretKeyVariable: 'AWS_SECRET_ACCESS_KEY'
                 ]]) {
-                    sh '''
-                        export AWS_DEFAULT_REGION=${EKS_REGION}
+                    dir('application/backend/auth-service') {
+                        sh '''
+                            set -e
 
-                        aws ecr get-login-password --region ${EKS_REGION} |
-                        docker login --username AWS --password-stdin ${ECR_REGISTRY}
+                            echo "========== AWS IDENTITY =========="
+                            aws sts get-caller-identity
 
-                        docker push ${IMAGE_NAME}
-                    '''
+                            echo "========== CHECK ECR REPOSITORY =========="
+                            aws ecr describe-repositories \
+                                --repository-names ${ECR_REPOSITORY} \
+                                --region ${EKS_REGION} || \
+                            aws ecr create-repository \
+                                --repository-name ${ECR_REPOSITORY} \
+                                --region ${EKS_REGION}
+
+                            echo "========== ECR LOGIN =========="
+                            aws ecr get-login-password \
+                                --region ${EKS_REGION} | \
+                                docker login \
+                                --username AWS \
+                                --password-stdin ${ECR_REGISTRY}
+
+                            echo "========== DOCKER BUILD =========="
+                            docker build -t 140096346406.dkr.ecr.us-east-1.amazonaws.com/alpha/auth:latest .
+
+                            echo "========== DOCKER PUSH =========="
+                            docker push 140096346406.dkr.ecr.us-east-1.amazonaws.com/alpha/auth:latest
+
+                            echo "========== IMAGE PUSH SUCCESS =========="
+                        '''
+                    }
                 }
             }
         }
@@ -57,18 +77,36 @@ pipeline {
                     secretKeyVariable: 'AWS_SECRET_ACCESS_KEY'
                 ]]) {
                     sh '''
+                        set -e
+
                         export AWS_DEFAULT_REGION=${EKS_REGION}
 
+                        echo "========== UPDATE KUBECONFIG =========="
                         aws eks update-kubeconfig \
                             --region ${EKS_REGION} \
                             --name ${EKS_CLUSTER}
 
-                        kubectl apply -f application/backend/auth-service/k8s/deployment.yml -n default
+                        echo "========== APPLY KUBERNETES DEPLOYMENT =========="
+                        kubectl apply \
+                            -f application/backend/auth-service/k8s/deployment.yml \
+                            -n default
 
-                        kubectl rollout restart deployment/auth-service -n default
+                        echo "========== UPDATE DEPLOYMENT IMAGE =========="
+                        kubectl set image deployment/auth-service \
+                            auth-service=${IMAGE_NAME} \
+                            -n default
 
+                        echo "========== RESTART DEPLOYMENT =========="
+                        kubectl rollout restart deployment/auth-service \
+                            -n default
+
+                        echo "========== ROLLOUT STATUS =========="
                         kubectl rollout status deployment/auth-service \
-                            -n default --timeout=300s
+                            -n default \
+                            --timeout=300s
+
+                        echo "========== DEPLOYMENT COMPLETED =========="
+                        kubectl get pods -n default
                     '''
                 }
             }
@@ -77,7 +115,7 @@ pipeline {
 
     post {
         success {
-            echo 'Auth service deployed successfully!'
+            echo 'Auth service image pushed and deployed successfully!'
         }
 
         failure {
@@ -85,4 +123,4 @@ pipeline {
         }
     }
 }
-
+```
