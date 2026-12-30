@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: course-service
-          image: 397916376129.dkr.ecr.us-east-1.amazonaws.com/alpha/course:latest
+          image: 140096346406.dkr.ecr.us-east-1.amazonaws.com/alpha/course:latest
           imagePullPolicy: Always
           env:
             - name: MONGO_URI
