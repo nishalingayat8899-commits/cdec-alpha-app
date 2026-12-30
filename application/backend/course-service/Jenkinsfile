@@ -27,7 +27,7 @@ pipeline {
 
         stage('Build Docker image') {
             agent {
-                label 'master'
+                label 'ecs2'
             }
             steps {
                 dir('application/backend/course-service') {
