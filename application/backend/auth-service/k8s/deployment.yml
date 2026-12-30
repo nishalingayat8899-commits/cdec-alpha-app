@@ -24,7 +24,7 @@ spec:
     spec:
       containers:
         - name: auth-service
-          image: 397916376129.dkr.ecr.us-east-1.amazonaws.com/alpha/auth:latest
+          image: 140096346406.dkr.ecr.us-east-1.amazonaws.com/alpha/auth:latest
           imagePullPolicy: Always
           env:
             - name: DD_LOGS_INJECTION
