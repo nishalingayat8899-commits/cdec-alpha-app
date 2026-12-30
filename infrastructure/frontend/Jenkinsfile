@@ -52,7 +52,7 @@ pipeline {
                                 terraform import -input=false \
                                   -var-file=terraform.tfvars \
                                   "$BUCKET_ADDRESS" \
-                                  "cdec-alpha-pb37389-dev-frontend"
+                                  "cdec-alpha-pb373894-dev-frontend"
                             else
                                 echo "S3 bucket already imported."
                             fi
@@ -95,7 +95,7 @@ pipeline {
 
                             echo "========== S3 BUCKET CHECK =========="
                             aws s3api head-bucket \
-                              --bucket cdec-alpha-pb37389-dev-frontend
+                              --bucket cdec-alpha-pb373894-dev-frontend
 
                             echo "========== CLOUDFRONT OAC CHECK =========="
                             aws cloudfront list-origin-access-controls \
